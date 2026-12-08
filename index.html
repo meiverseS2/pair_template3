@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>펼침면 에디터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Serif+KR:wght@400;700&family=Gowun+Batang:wght@400;700&family=Song+Myung&family=Hahmlet:wght@400;700&family=Nanum+Pen+Script&family=Nanum+Brush+Script&family=East+Sea+Dokdo&family=Gaegu:wght@400;700&family=Poor+Story&family=Gamja+Flower&family=Hi+Melody&family=Yeon+Sung&family=Black+Han+Sans&family=Gugi&family=Do+Hyeon&family=Jua&family=Nanum+Gothic:wght@400;700&family=Noto+Sans+KR:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;700&family=Cinzel+Decorative:wght@400;700&family=UnifrakturCook:wght@700&family=UnifrakturMaguntia&family=Pirata+One&family=IM+Fell+English:ital@0;1&family=Great+Vibes&family=Pinyon+Script&family=Allura&family=Alex+Brush&family=Italianno&family=Dancing+Script:wght@400;700&family=Parisienne&family=Tangerine:wght@400;700&family=Sacramento&family=Mea+Culpa&family=Rouge+Script&family=Petit+Formal+Script&display=swap" rel="stylesheet">
+<style>
+  :root{ --panel:#15151a; --line:#2b2b33; --ink:#e8e8ee; --mute:#8b8b98; --acc:#d9c7a0; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0b0b0e;color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif}
+  .app{display:grid;grid-template-columns:1fr 350px;height:100vh}
+  .stage-wrap{position:relative;overflow:auto;display:flex;align-items:center;justify-content:center;padding:20px}
+  .holder{position:relative;flex:none;box-shadow:0 10px 50px rgba(0,0,0,.7)}
+
+  /* ===== 펼침면 (논리 크기 2160 x 1350, 페이지 1장 = 1080 x 1350) ===== */
+  .spread{position:absolute;left:0;top:0;width:2160px;height:1350px;transform-origin:0 0;background:#000;overflow:hidden;color:#fff}
+  .bg{position:absolute;inset:0;background-size:cover;background-position:center}
+  .overlay{position:absolute;inset:0;background:#000;opacity:0}
+  .guide{position:absolute;left:1080px;top:0;width:0;height:100%;border-left:2px dashed rgba(255,255,255,.2);pointer-events:none}
+  .pageline{position:absolute;top:0;width:1080px;height:1350px;pointer-events:none}
+  .orn{position:absolute;pointer-events:none;background-size:100% 100%;background-repeat:no-repeat}
+  .orn svg{display:block;width:100%;height:100%}
+
+  .txt{position:absolute;outline:none;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;color:#fff;z-index:5}
+  .txt:focus{outline:2px dashed rgba(217,199,160,.55);outline-offset:6px}
+  #title{display:flex;align-items:center;justify-content:center;text-align:center}
+  .mv{position:absolute;width:34px;height:34px;border-radius:50%;background:rgba(217,199,160,.92);color:#111;font:700 20px/34px sans-serif;text-align:center;cursor:move;z-index:9;user-select:none;touch-action:none}
+
+  .pf{position:absolute;z-index:3}
+  .pf .rect{position:absolute;overflow:hidden;touch-action:none}
+  .pf .img{position:absolute;background-size:cover;background-position:center;background-repeat:no-repeat}
+  .pf svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+
+  /* ===== 패널 ===== */
+  .panel{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:16px 16px 40px}
+  .panel h1{font-size:15px;margin:0 0 4px;letter-spacing:.04em;color:var(--acc)}
+  .panel p.sub{margin:0 0 14px;font-size:12px;color:var(--mute);line-height:1.5}
+  .sec{border-top:1px solid var(--line);padding:14px 0}
+  .sec h2{margin:0 0 10px;font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.08em}
+  .row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .row label{flex:0 0 66px;font-size:12px;color:var(--mute)}
+  .row .grow{flex:1;min-width:0}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  input[type=color]{width:38px;height:28px;padding:0;border:1px solid var(--line);background:none;border-radius:4px;cursor:pointer}
+  select,button,input.txtin{background:#1f1f27;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:12px;font-family:inherit}
+  select{width:100%}
+  button{cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+  button.primary{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700;width:100%;padding:11px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1}
+  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin-top:4px}
+  .val{flex:0 0 38px;text-align:right;font-size:11px;color:var(--mute)}
+  .hint{font-size:11px;color:var(--mute);line-height:1.5;margin-top:6px}
+  @media (max-width:900px){ .app{grid-template-columns:1fr;grid-template-rows:55vh 1fr;height:auto} .panel{border-left:0;border-top:1px solid var(--line)} }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage-wrap" id="stageWrap">
+    <div class="holder" id="holder">
+      <div class="spread" id="spread">
+        <div class="bg" id="bg"></div>
+        <div class="overlay" id="overlay"></div>
+        <div class="pageline" id="pl1" style="left:0"></div>
+        <div class="pageline" id="pl2" style="left:1080px"></div>
+        <div id="ornLayer"></div>
+        <div class="guide" data-html2canvas-ignore="true"></div>
+
+        <div class="pf" id="pf1"></div>
+        <div class="pf" id="pf2"></div>
+
+        <div class="txt" id="title" contenteditable="true" spellcheck="false">제 목</div>
+        <div class="txt" id="c1" contenteditable="true" spellcheck="false">내용 1을 입력하세요.
+여기를 클릭해서 편집할 수 있어요.</div>
+        <div class="txt" id="c2" contenteditable="true" spellcheck="false">내용 2를 입력하세요.
+Write anything here.</div>
+        <div class="mv" id="mv-title" data-k="title" data-html2canvas-ignore="true" title="드래그해서 이동">✥</div>
+        <div class="mv" id="mv-c1" data-k="c1" data-html2canvas-ignore="true" title="드래그해서 이동">✥</div>
+        <div class="mv" id="mv-c2" data-k="c2" data-html2canvas-ignore="true" title="드래그해서 이동">✥</div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <h1>SPREAD EDITOR</h1>
+    <p class="sub">사진·글상자를 직접 클릭하고 드래그해서 편집하세요. 내보내기하면 좌/우 2장의 PNG로 저장됩니다.</p>
+
+    <div class="sec">
+      <h2>배경</h2>
+      <div class="row"><label>배경색</label><input type="color" id="bgColor" value="#000000"></div>
+      <div class="row"><label>배경 이미지</label><button class="grow" id="bgPick">이미지 선택</button><button id="bgClear">제거</button></div>
+      <div class="row"><label>어둡게</label><input class="grow" type="range" id="bgDark" min="0" max="90" value="35"><span class="val" id="bgDarkV">35%</span></div>
+      <input type="file" id="bgFile" accept="image/*" hidden>
+    </div>
+
+    <div class="sec">
+      <h2>장식 프레임</h2>
+      <div class="row"><label>종류</label>
+        <select id="ornStyle">
+          <option value="A">① 아칸서스 소용돌이 (바로크)</option>
+          <option value="B">② 꽃·덩굴 (아르누보)</option>
+          <option value="C">③ 필리그리 (클래식 장식선)</option>
+          <option value="custom">④ 내 이미지 사용</option>
+        </select></div>
+      <div class="row"><label>배치</label>
+        <select id="ornPos">
+          <option value="2">좌상단 · 우하단</option>
+          <option value="4">펼침면 네 모서리</option>
+          <option value="8">페이지마다 네 모서리</option>
+        </select></div>
+      <div class="row"><label>색상</label><input type="color" id="ornColor" value="#ffffff"></div>
+      <div class="row"><label>크기</label><input class="grow" type="range" id="ornSize" min="150" max="700" value="400"><span class="val" id="ornSizeV">400</span></div>
+      <div class="row"><label>여백</label><input class="grow" type="range" id="ornMargin" min="0" max="120" value="20"><span class="val" id="ornMarginV">20</span></div>
+      <label class="chk"><input type="checkbox" id="lineShow" checked> 페이지 테두리선 (장식과 연결)</label>
+      <div class="row" style="margin-top:8px"><label>선 간격</label><input class="grow" type="range" id="lineInset" min="10" max="120" value="52"><span class="val" id="lineInsetV">52</span></div>
+      <label class="chk"><input type="checkbox" id="ornShow" checked> 장식 표시</label>
+      <div id="customBox" style="display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px">
+        <div class="row"><button class="grow" id="ornPick">장식 이미지 선택</button></div>
+        <div class="row"><label>이미지 유형</label>
+          <select id="ornType">
+            <option value="dark">흰 배경 + 검은 선 (예: 검정 문양)</option>
+            <option value="light">검은 배경 + 흰 선</option>
+            <option value="alpha">투명 PNG</option>
+          </select></div>
+        <div class="row"><label>사용 방식</label>
+          <select id="ornUse">
+            <option value="corner">모서리 장식 1개를 코너에 배치</option>
+            <option value="frame">전체 프레임을 페이지마다 씌우기</option>
+          </select></div>
+        <div class="hint">선택한 이미지는 위에서 고른 장식 색상으로 자동 변환돼요. 검은 선 이미지는 흰 배경이 투명 처리됩니다. 전체 프레임은 페이지(4:5) 크기에 맞춰 늘어납니다.</div>
+        <input type="file" id="ornFile" accept="image/*" hidden>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>사진 (십자 모양)</h2>
+      <div class="row"><label>드래그 동작</label>
+        <div class="seg grow" id="dragMode"><button data-m="pan" class="on">사진 안 이동</button><button data-m="move">틀 이동</button></div>
+      </div>
+      <div class="hint" style="margin:-2px 0 10px">Shift를 누른 채 드래그하면 반대 동작이 됩니다. 마우스 휠은 사진 확대/축소.</div>
+      <div class="row"><button class="grow" id="pick1">사진 1 선택</button><button class="grow" id="pick2">사진 2 선택</button></div>
+      <div class="row"><button class="grow" id="reset1">1 사진 위치 초기화</button><button class="grow" id="reset2">2 사진 위치 초기화</button></div>
+      <div class="row"><button class="grow" id="clear1">사진 1 삭제</button><button class="grow" id="clear2">사진 2 삭제</button></div>
+      <div class="row"><button class="grow" id="frameReset">틀 위치 원래대로</button></div>
+      <label class="chk"><input type="checkbox" id="pBorder" checked> 사진 테두리 (장식 색상)</label>
+      <div style="height:8px"></div>
+      <div class="row"><label>가로띠 위치</label><input class="grow" type="range" id="sBandTop" min="150" max="800" value="400"><span class="val" id="sBandTopV"></span></div>
+      <div class="row"><label>가로띠 두께</label><input class="grow" type="range" id="sBandH" min="120" max="600" value="270"><span class="val" id="sBandHV"></span></div>
+      <div class="row"><label>가로 길이</label><input class="grow" type="range" id="sOuter" min="400" max="1040" value="780"><span class="val" id="sOuterV"></span></div>
+      <div class="row"><label>세로 팔 폭</label><input class="grow" type="range" id="sBarW" min="100" max="500" value="250"><span class="val" id="sBarWV"></span></div>
+      <div class="row"><label>팔 간격</label><input class="grow" type="range" id="sGap" min="60" max="600" value="290"><span class="val" id="sGapV"></span></div>
+      <div class="row"><label>위쪽 길이</label><input class="grow" type="range" id="sTop" min="0" max="380" value="230"><span class="val" id="sTopV"></span></div>
+      <div class="row"><label>아래 길이</label><input class="grow" type="range" id="sBot" min="0" max="700" value="500"><span class="val" id="sBotV"></span></div>
+      <input type="file" id="pFile" accept="image/*" hidden>
+    </div>
+
+    <div class="sec">
+      <h2>글자 — 편집 대상</h2>
+      <div class="seg" id="targets">
+        <button data-t="title" class="on">제목</button>
+        <button data-t="c1">내용 1</button>
+        <button data-t="c2">내용 2</button>
+        <button data-t="all">전체</button>
+      </div>
+      <div style="height:10px"></div>
+      <div class="row"><select id="font"></select></div>
+      <div class="row"><label>색상</label><input type="color" id="color" value="#ffffff"></div>
+      <div class="row"><label>크기</label><input class="grow" type="range" id="size" min="14" max="260" value="96"><span class="val" id="sizeV">96</span></div>
+      <div class="row"><label>자간</label><input class="grow" type="range" id="ls" min="-5" max="40" value="0"><span class="val" id="lsV">0</span></div>
+      <div class="row"><label>줄간격</label><input class="grow" type="range" id="lh" min="9" max="30" value="14"><span class="val" id="lhV">1.4</span></div>
+      <div class="row"><label>정렬</label>
+        <div class="seg grow" id="align"><button data-a="left">좌</button><button data-a="center" class="on">중</button><button data-a="right">우</button></div>
+        <button id="bold">B</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="partial" checked> 글자를 드래그로 선택했다면 그 부분만 적용 (폰트·색·크기)</label>
+      <div class="hint">한글은 명조, 영어 단어만 드래그해서 필기체로 — 한 문장에 섞어 쓸 수 있어요. 글상자 모서리의 ✥ 버튼을 드래그하면 위치를 옮깁니다. 글상자 크기는 모서리 근처를 잡고 끌어 조절하세요(브라우저 지원 시).</div>
+      <div class="row" style="margin-top:8px"><button class="grow" id="textAuto">글상자 위치 자동 정렬</button></div>
+    </div>
+
+    <div class="sec">
+      <h2>내보내기</h2>
+      <div class="row"><label>해상도</label>
+        <select id="scale"><option value="1">1× (1080×1350)</option><option value="1.5">1.5× (1620×2025)</option><option value="2" selected>2× (2160×2700)</option></select>
+      </div>
+      <div class="row"><label>파일명</label><input class="grow txtin" id="fname" value="page"></div>
+      <button class="primary" id="export">PNG 2장 저장 (좌 · 우)</button>
+      <div class="hint" id="status">파일명_1.png, 파일명_2.png 로 저장됩니다.</div>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const W = 2160, H = 1350, PI = Math.PI;
+  const spread = $('#spread'), holder = $('#holder'), wrap = $('#stageWrap');
+
+  /* ---------- 화면 맞춤 ---------- */
+  let viewScale = 1;
+  function fit(){
+    const aw = wrap.clientWidth - 40, ah = wrap.clientHeight - 40;
+    viewScale = Math.max(.1, Math.min(aw / W, ah / H, 1.2));
+    spread.style.transform = `scale(${viewScale})`;
+    holder.style.width = W * viewScale + 'px';
+    holder.style.height = H * viewScale + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  /* ---------- 폰트 ---------- */
+  const KR = "'Nanum Myeongjo','Noto Serif KR',serif";
+  const fonts = [
+    ['── 한글 명조 / 바탕 ──'],
+    ['나눔명조', "'Nanum Myeongjo',serif"],
+    ['본명조 (Noto Serif KR)', "'Noto Serif KR',serif"],
+    ['고운바탕', "'Gowun Batang','Nanum Myeongjo',serif"],
+    ['송명', "'Song Myung','Nanum Myeongjo',serif"],
+    ['함렛', "'Hahmlet','Nanum Myeongjo',serif"],
+    ['── 한글 손글씨 / 붓글씨 ──'],
+    ['나눔 펜 스크립트', "'Nanum Pen Script','Nanum Myeongjo',cursive"],
+    ['나눔 붓 스크립트', "'Nanum Brush Script','Nanum Myeongjo',cursive"],
+    ['동해 독도', "'East Sea Dokdo','Nanum Myeongjo',cursive"],
+    ['가을 손글씨 (Gaegu)', "'Gaegu','Nanum Myeongjo',cursive"],
+    ['푸어스토리', "'Poor Story','Nanum Myeongjo',cursive"],
+    ['감자꽃', "'Gamja Flower','Nanum Myeongjo',cursive"],
+    ['하이멜로디', "'Hi Melody','Nanum Myeongjo',cursive"],
+    ['연성', "'Yeon Sung','Nanum Myeongjo',cursive"],
+    ['── 한글 고딕 / 굵은체 ──'],
+    ['나눔고딕', "'Nanum Gothic',sans-serif"],
+    ['노토 산스 KR', "'Noto Sans KR',sans-serif"],
+    ['도현', "'Do Hyeon',sans-serif"],
+    ['주아', "'Jua',sans-serif"],
+    ['검은고딕', "'Black Han Sans',sans-serif"],
+    ['구기', "'Gugi',sans-serif"],
+    ['── 영문 필기체 (Script) ──'],
+    ['Great Vibes', `'Great Vibes',${KR}`],
+    ['Pinyon Script', `'Pinyon Script',${KR}`],
+    ['Allura', `'Allura',${KR}`],
+    ['Alex Brush', `'Alex Brush',${KR}`],
+    ['Italianno', `'Italianno',${KR}`],
+    ['Parisienne', `'Parisienne',${KR}`],
+    ['Tangerine', `'Tangerine',${KR}`],
+    ['Sacramento', `'Sacramento',${KR}`],
+    ['Mea Culpa', `'Mea Culpa',${KR}`],
+    ['Rouge Script', `'Rouge Script',${KR}`],
+    ['Petit Formal Script', `'Petit Formal Script',${KR}`],
+    ['Dancing Script', `'Dancing Script',${KR}`],
+    ['── 영문 고딕 / 블랙레터 ──'],
+    ['UnifrakturCook', `'UnifrakturCook',${KR}`],
+    ['UnifrakturMaguntia', `'UnifrakturMaguntia',${KR}`],
+    ['Pirata One', `'Pirata One',${KR}`],
+    ['Cinzel Decorative', `'Cinzel Decorative',${KR}`],
+    ['Cinzel', `'Cinzel',${KR}`],
+    ['── 영문 세리프 ──'],
+    ['Cormorant Garamond', `'Cormorant Garamond',${KR}`],
+    ['EB Garamond', `'EB Garamond',${KR}`],
+    ['Playfair Display', `'Playfair Display',${KR}`],
+    ['IM Fell English', `'IM Fell English',${KR}`],
+  ];
+  const fontSel = $('#font');
+  fonts.forEach(f => {
+    const o = document.createElement('option');
+    o.textContent = f[0];
+    if (f.length === 1) o.disabled = true; else { o.value = f[1]; o.style.fontFamily = f[1]; }
+    fontSel.appendChild(o);
+  });
+  const MYEONGJO = fonts[1][1];
+  fontSel.value = MYEONGJO;
+
+  /* ---------- 글자 상태 ---------- */
+  const base = (size, align) => ({font: MYEONGJO, color:'#ffffff', size, ls:0, lh:1.4, align, bold:false});
+  const st = { title: base(96,'center'), c1: base(34,'left'), c2: base(34,'left') };
+  const els = { title: $('#title'), c1: $('#c1'), c2: $('#c2') };
+  const mvs = { title: $('#mv-title'), c1: $('#mv-c1'), c2: $('#mv-c2') };
+  const box = { title:{}, c1:{}, c2:{} };   // left/top/width/height
+  const manual = { title:false, c1:false, c2:false };
+  let cur = 'title';
+
+  function render(t){
+    const e = els[t], s = st[t];
+    e.style.fontFamily = s.font; e.style.color = s.color;
+    e.style.fontSize = s.size + 'px'; e.style.letterSpacing = s.ls / 100 + 'em';
+    e.style.lineHeight = s.lh; e.style.textAlign = s.align;
+    e.style.fontWeight = s.bold ? '700' : '400';
+    if (t === 'title') e.style.justifyContent = s.align === 'left' ? 'flex-start' : s.align === 'right' ? 'flex-end' : 'center';
+  }
+  function placeText(t){
+    const b = box[t], e = els[t];
+    e.style.left = b.l + 'px'; e.style.top = b.t + 'px'; e.style.width = b.w + 'px'; e.style.height = b.h + 'px';
+    mvs[t].style.left = (b.l - 14) + 'px'; mvs[t].style.top = (b.t - 40) + 'px';
+  }
+  Object.keys(st).forEach(render);
+
+  function loadControls(){
+    const s = cur === 'all' ? st.title : st[cur];
+    fontSel.value = s.font; $('#color').value = s.color;
+    $('#size').value = s.size; $('#sizeV').textContent = s.size;
+    $('#ls').value = s.ls; $('#lsV').textContent = s.ls;
+    $('#lh').value = Math.round(s.lh*10); $('#lhV').textContent = s.lh.toFixed(1);
+    document.querySelectorAll('#align button').forEach(b => b.classList.toggle('on', b.dataset.a === s.align));
+    $('#bold').classList.toggle('on', s.bold);
+  }
+  function setTarget(t){
+    cur = t;
+    document.querySelectorAll('#targets button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    loadControls();
+  }
+  document.querySelectorAll('#targets button').forEach(b => b.onclick = () => setTarget(b.dataset.t));
+  Object.keys(els).forEach(k => els[k].addEventListener('focus', () => setTarget(k)));
+
+  /* 선택 영역 저장 (부분 스타일) */
+  let saved = null;
+  document.addEventListener('selectionchange', () => {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    const host = Object.keys(els).find(k => els[k].contains(r.commonAncestorContainer));
+    if (host) saved = r.collapsed ? null : {host, range: r.cloneRange()};
+  });
+  function applyProp(prop, val){
+    const partialOk = $('#partial').checked && saved && ['font','color','size'].includes(prop);
+    if (partialOk){
+      const sp = document.createElement('span');
+      if (prop === 'font') sp.style.fontFamily = val;
+      if (prop === 'color') sp.style.color = val;
+      if (prop === 'size') sp.style.fontSize = val + 'px';
+      const r = saved.range;
+      sp.appendChild(r.extractContents()); r.insertNode(sp);
+      els[saved.host].querySelectorAll('span:empty').forEach(x => x.remove());
+      const nr = document.createRange(); nr.selectNodeContents(sp);
+      saved = {host: saved.host, range: nr};
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(nr);
+      return;
+    }
+    const list = cur === 'all' ? Object.keys(st) : [cur];
+    list.forEach(t => {
+      st[t][prop] = val; render(t);
+      if (['font','color','size'].includes(prop)) els[t].querySelectorAll('span[style]').forEach(sp => {
+        if (prop === 'font') sp.style.fontFamily = '';
+        if (prop === 'color') sp.style.color = '';
+        if (prop === 'size') sp.style.fontSize = '';
+      });
+    });
+  }
+  $('.panel').addEventListener('mousedown', e => {
+    if (!['SELECT','INPUT','TEXTAREA','OPTION'].includes(e.target.tagName)) e.preventDefault();
+  });
+  fontSel.onchange = () => applyProp('font', fontSel.value);
+  $('#color').oninput = e => applyProp('color', e.target.value);
+  $('#size').oninput = e => { $('#sizeV').textContent = e.target.value; applyProp('size', +e.target.value); };
+  $('#ls').oninput = e => { $('#lsV').textContent = e.target.value; applyProp('ls', +e.target.value); };
+  $('#lh').oninput = e => { const v = e.target.value/10; $('#lhV').textContent = v.toFixed(1); applyProp('lh', v); };
+  document.querySelectorAll('#align button').forEach(b => b.onclick = () => {
+    applyProp('align', b.dataset.a); document.querySelectorAll('#align button').forEach(x => x.classList.toggle('on', x === b));
+  });
+  $('#bold').onclick = () => {
+    const s = cur === 'all' ? st.title : st[cur];
+    applyProp('bold', !s.bold); $('#bold').classList.toggle('on', !s.bold);
+  };
+  Object.values(els).forEach(e => e.addEventListener('paste', ev => {
+    ev.preventDefault(); document.execCommand('insertText', false, (ev.clipboardData||window.clipboardData).getData('text'));
+  }));
+
+  /* 글상자 이동 (✥ 핸들) */
+  Object.keys(mvs).forEach(k => {
+    const h = mvs[k]; let d = null;
+    h.addEventListener('pointerdown', e => { h.setPointerCapture(e.pointerId); d = {sx:e.clientX, sy:e.clientY, l:box[k].l, t:box[k].t}; e.preventDefault(); });
+    h.addEventListener('pointermove', e => { if (!d) return;
+      box[k].l = Math.round(d.l + (e.clientX - d.sx)/viewScale); box[k].t = Math.round(d.t + (e.clientY - d.sy)/viewScale);
+      manual[k] = true; placeText(k); });
+    h.addEventListener('pointerup', () => d = null);
+  });
+  // 글상자 크기 조절: CSS resize 사용
+  Object.values(els).forEach(e => { e.style.resize = 'both'; e.style.overflow = 'visible'; });
+  if (window.ResizeObserver){
+    const ro = new ResizeObserver(es => es.forEach(en => {
+      const k = Object.keys(els).find(x => els[x] === en.target);
+      if (!k || exporting) return;
+      const w = Math.round(en.target.offsetWidth), h = Math.round(en.target.offsetHeight);
+      if (Math.abs(w - box[k].w) > 1 || Math.abs(h - box[k].h) > 1){ box[k].w = w; box[k].h = h; manual[k] = true; }
+    }));
+    Object.values(els).forEach(e => ro.observe(e));
+  }
+
+  /* ---------- 사진 십자 레이아웃 ---------- */
+  const shape = {bandTop:400, bandH:270, outer:780, barW:250, gap:290, top:230, bot:500};
+  const CGAP = 6; // 스파인 좌우 여백
+  const shapeIds = {bandTop:'sBandTop', bandH:'sBandH', outer:'sOuter', barW:'sBarW', gap:'sGap', top:'sTop', bot:'sBot'};
+  Object.entries(shapeIds).forEach(([k,id]) => {
+    $('#'+id).oninput = e => { shape[k] = +e.target.value; $('#'+id+'V').textContent = shape[k]; layoutAll(); };
+    $('#'+id+'V').textContent = shape[k];
+  });
+
+  const photos = [null, {k:1, src:null, x:0, y:0, z:1, dx:0, dy:0}, {k:2, src:null, x:0, y:0, z:1, dx:0, dy:0}];
+  let selPhoto = 1, dragMode = 'pan', exporting = false;
+
+  function geom(i){
+    const s = shape, bw = s.outer, bh = s.top + s.bandH + s.bot;
+    const barX1 = i === 1 ? bw - s.gap - s.barW : s.gap;
+    const barX2 = barX1 + s.barW;
+    const by1 = s.top, by2 = s.top + s.bandH;
+    const left = (i === 1 ? 1080 - CGAP - bw : 1080 + CGAP) + photos[i].dx;
+    const top = s.bandTop - s.top + photos[i].dy;
+    return {bw, bh, barX1, barX2, by1, by2, left, top};
+  }
+  function polyPts(g){
+    const {bw, bh, barX1:a, barX2:b, by1, by2} = g;
+    return [[a,0],[b,0],[b,by1],[bw,by1],[bw,by2],[b,by2],[b,bh],[a,bh],[a,by2],[0,by2],[0,by1],[a,by1]].map(p => p.join(',')).join(' ');
+  }
+  function layoutPhoto(i){
+    const p = photos[i], g = geom(i), root = $('#pf'+i);
+    root.style.left = g.left + 'px'; root.style.top = g.top + 'px'; root.style.width = g.bw + 'px'; root.style.height = g.bh + 'px';
+    const rects = [
+      {x:0, y:g.by1, w:g.bw, h:g.by2 - g.by1},
+      {x:g.barX1, y:0, w:g.barX2 - g.barX1, h:g.bh},
+    ];
+    const col = $('#ornColor').value;
+    const border = $('#pBorder').checked;
+    const empty = !p.src;
+    const sel = selPhoto === i && !exporting;
+    root.innerHTML =
+      rects.map(r => `<div class="rect" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;cursor:${dragMode==='move'?'move':(p.src?'grab':'pointer')}">
+        <div class="img" style="left:${-r.x}px;top:${-r.y}px;width:${g.bw}px;height:${g.bh}px;transform-origin:${g.bw/2}px ${g.bh/2}px;transform:translate(${p.x}px,${p.y}px) scale(${p.z});${p.src?`background-image:url('${p.src}')`:''}"></div></div>`).join('') +
+      (border ? `<svg width="${g.bw}" height="${g.bh}" viewBox="0 0 ${g.bw} ${g.bh}"><polygon points="${polyPts(g)}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="miter"/></svg>` : '') +
+      `<svg data-html2canvas-ignore="true" width="${g.bw}" height="${g.bh}" viewBox="0 0 ${g.bw} ${g.bh}">
+        <polygon points="${polyPts(g)}" fill="${empty ? 'rgba(255,255,255,.07)' : 'none'}" stroke="${sel ? '#d9c7a0' : (empty ? 'rgba(255,255,255,.4)' : 'none')}" stroke-width="${sel ? 4 : 2}" ${empty && !sel ? 'stroke-dasharray="14 10"' : ''}/>
+        ${empty ? `<text x="${g.bw/2}" y="${(g.by1+g.by2)/2 - 6}" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="38" font-family="Noto Sans KR,sans-serif">사진 ${i}</text>
+        <text x="${g.bw/2}" y="${(g.by1+g.by2)/2 + 38}" text-anchor="middle" fill="rgba(255,255,255,.45)" font-size="24" font-family="Noto Sans KR,sans-serif">클릭 · 드래그&드롭으로 추가</text>` : ''}
+      </svg>`;
+    root.querySelectorAll('.rect').forEach(r => bindRect(r, i));
+  }
+  function updateImg(i){ // 빠른 갱신 (재생성 없이)
+    const p = photos[i];
+    $('#pf'+i).querySelectorAll('.img').forEach(im => im.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.z})`);
+  }
+  function moveFrame(i){
+    const g = geom(i), r = $('#pf'+i); r.style.left = g.left + 'px'; r.style.top = g.top + 'px';
+  }
+
+  function autoText(){
+    const s = shape, yTop = s.bandTop - s.top;
+    const gx = Math.max(160, s.gap * 2 - 24);
+    if (!manual.title) box.title = {l: 1080 - gx/2, t: yTop + 6, w: gx, h: Math.max(120, s.top - 20)};
+    const cy = s.bandTop + s.bandH + 34, ch = Math.max(100, s.bot - 44), cw = Math.max(120, s.gap - 26);
+    if (!manual.c1) box.c1 = {l: 1080 - CGAP - cw - 6, t: cy, w: cw, h: ch};
+    if (!manual.c2) box.c2 = {l: 1080 + CGAP + 6, t: cy, w: cw, h: ch};
+    Object.keys(box).forEach(placeText);
+  }
+  function layoutAll(){ layoutPhoto(1); layoutPhoto(2); autoText(); }
+  $('#textAuto').onclick = () => { Object.keys(manual).forEach(k => manual[k] = false); autoText(); };
+  $('#frameReset').onclick = () => { photos[1].dx = photos[1].dy = photos[2].dx = photos[2].dy = 0; layoutAll(); };
+
+  function selectPhoto(i){ selPhoto = i; layoutPhoto(1); layoutPhoto(2); }
+  const readFile = (file, cb) => { const r = new FileReader(); r.onload = () => cb(r.result); r.readAsDataURL(file); };
+  let pendingPick = 1;
+  function pick(i){ pendingPick = i; $('#pFile').click(); }
+  function setPhoto(i, url){ const p = photos[i]; p.src = url; p.x = p.y = 0; p.z = 1; selectPhoto(i); }
+  $('#pFile').onchange = e => { const f = e.target.files[0]; if (f) readFile(f, url => setPhoto(pendingPick, url)); e.target.value = ''; };
+  [1,2].forEach(i => {
+    $('#pick'+i).onclick = () => pick(i);
+    $('#reset'+i).onclick = () => { const p = photos[i]; p.x = p.y = 0; p.z = 1; updateImg(i); };
+    $('#clear'+i).onclick = () => { const p = photos[i]; p.src = null; p.x = p.y = 0; p.z = 1; layoutPhoto(i); };
+    const root = $('#pf'+i);
+    root.addEventListener('dragover', e => e.preventDefault());
+    root.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) readFile(f, url => setPhoto(i, url)); });
+    root.addEventListener('wheel', e => {
+      const p = photos[i]; if (!p.src) return; e.preventDefault();
+      p.z = Math.min(6, Math.max(1, p.z * (e.deltaY < 0 ? 1.06 : 1/1.06))); updateImg(i);
+    }, {passive:false});
+  });
+  document.querySelectorAll('#dragMode button').forEach(b => b.onclick = () => {
+    dragMode = b.dataset.m;
+    document.querySelectorAll('#dragMode button').forEach(x => x.classList.toggle('on', x === b));
+    layoutPhoto(1); layoutPhoto(2);
+  });
+  function bindRect(el, i){
+    const p = photos[i]; let d = null;
+    el.addEventListener('pointerdown', e => {
+      if (selPhoto !== i){ selPhoto = i; /* 다른 사진 선택 표시만 갱신 */ }
+      const move = (dragMode === 'move') !== e.shiftKey;
+      d = {sx:e.clientX, sy:e.clientY, ox:move ? p.dx : p.x, oy:move ? p.dy : p.y, move, moved:false};
+      el.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    el.addEventListener('pointermove', e => {
+      if (!d) return;
+      const ddx = (e.clientX - d.sx) / viewScale, ddy = (e.clientY - d.sy) / viewScale;
+      if (Math.abs(ddx) + Math.abs(ddy) > 3) d.moved = true;
+      if (!d.moved) return;
+      if (d.move){ p.dx = Math.round(d.ox + ddx); p.dy = Math.round(d.oy + ddy); moveFrame(i); }
+      else if (p.src){ p.x = d.ox + ddx; p.y = d.oy + ddy; updateImg(i); }
+    });
+    el.addEventListener('pointerup', () => {
+      if (!d) return;
+      const wasClick = !d.moved; d = null;
+      selectPhoto(i);
+      if (wasClick && !p.src) pick(i);
+    });
+  }
+  $('#pBorder').onchange = () => { layoutPhoto(1); layoutPhoto(2); };
+
+  /* ---------- 배경 ---------- */
+  $('#bgColor').oninput = e => spread.style.background = e.target.value;
+  $('#bgPick').onclick = () => $('#bgFile').click();
+  $('#bgFile').onchange = e => { const f = e.target.files[0]; if (!f) return;
+    readFile(f, url => { $('#bg').style.backgroundImage = `url("${url}")`; }); e.target.value = ''; };
+  $('#bgClear').onclick = () => $('#bg').style.backgroundImage = 'none';
+  const setDark = v => { $('#overlay').style.opacity = v/100; $('#bgDarkV').textContent = v + '%'; };
+  $('#bgDark').oninput = e => setDark(+e.target.value); setDark(35);
+
+  /* ---------- 장식 생성기 ---------- */
+  const fx = n => (+n).toFixed(1);
+  function volute(cx, cy, r0, r1, a0, turns, dir, w0, w1, N = 90){
+    const L = [], R = [], C = [];
+    for (let i = 0; i <= N; i++){
+      const t = i/N, a = a0 + dir*turns*2*PI*t, r = r0*Math.pow(r1/r0, t), w = w0*Math.pow(w1/w0, t)/2;
+      const co = Math.cos(a), si = Math.sin(a);
+      L.push([cx + (r+w)*co, cy + (r+w)*si]); R.push([cx + (r-w)*co, cy + (r-w)*si]);
+      C.push({x:cx + r*co, y:cy + r*si, a, r, w, t});
+    }
+    const pts = L.concat(R.reverse());
+    return {d:'M' + pts.map(p => fx(p[0]) + ' ' + fx(p[1])).join('L') + 'Z',
+            line:'M' + C.map(p => fx(p.x) + ' ' + fx(p.y)).join('L'), C};
+  }
+  // 아칸서스 잎 (밑동이 원점, +x 방향), 가운데 잎맥은 구멍
+  function leaf(x, y, deg, L, Wd, flip = 1){
+    const p = (a, b) => fx(a*L) + ' ' + fx(b*Wd*flip);
+    const d = `M0 0C${p(.1,-.55)} ${p(.32,-.8)} ${p(.5,-.5)}C${p(.55,-1)} ${p(.82,-.85)} ${p(1,0)}C${p(.82,.85)} ${p(.55,1)} ${p(.5,.5)}C${p(.32,.8)} ${p(.1,.55)} 0 0Z` +
+              `M${p(.14,0)}Q${p(.5,-.1)} ${p(.8,0)}Q${p(.5,.1)} ${p(.14,0)}Z`;
+    return `<path fill-rule="evenodd" transform="translate(${fx(x)} ${fx(y)}) rotate(${fx(deg)})" d="${d}"/>`;
+  }
+  function lens(x, y, deg, L, Wd){
+    const p = (a, b) => fx(a*L) + ' ' + fx(b*Wd);
+    return `<path transform="translate(${fx(x)} ${fx(y)}) rotate(${fx(deg)})" d="M0 0C${p(.3,-1)} ${p(.8,-.9)} ${p(1,0)}C${p(.8,.9)} ${p(.3,1)} 0 0Z"/>`;
+  }
+  function flower(x, y, r, n = 6, rot = 0){
+    let s = '';
+    for (let k = 0; k < n; k++){
+      const a = rot + k*360/n;
+      s += `<path transform="translate(${fx(x)} ${fx(y)}) rotate(${fx(a)})" d="M0 0C${fx(r*.3)} ${fx(-r*.55)} ${fx(r*.85)} ${fx(-r*.45)} ${fx(r)} 0C${fx(r*.85)} ${fx(r*.45)} ${fx(r*.3)} ${fx(r*.55)} 0 0Z"/>`;
+    }
+    return s + `<circle cx="${fx(x)}" cy="${fx(y)}" r="${fx(r*.22)}" fill="#000" fill-opacity="0"/>`;
+  }
+  const along = (v, t) => v.C[Math.max(0, Math.min(v.C.length-1, Math.round(t*(v.C.length-1))))];
+  const sw = (v, t, off) => { const k = along(v, t); return [k.x + Math.cos(k.a)*(k.w/2 + (off||0)), k.y + Math.sin(k.a)*(k.w/2 + (off||0)), k.a*180/PI]; };
+
+  // ① 아칸서스 소용돌이
+  function ornA(c){
+    let s = `<g fill="${c}" stroke="none">`;
+    const big = volute(165, 165, 130, 12, -PI/2, 1.85, -1, 28, 3.5);
+    const e1 = volute(332, 66, 58, 7, PI, 1.7, 1, 15, 2.5);
+    const e2 = volute(120, 120, 62, 7, PI/2, 1.5, 1, 13, 2.5);
+    s += `<path d="${big.d}"/><path d="${e1.d}"/><path d="${e1.d}" transform="matrix(0 1 1 0 0 0)"/>`;
+    // 큰 소용돌이 바깥쪽 잎
+    [[.03,62,-40],[.12,56,-40],[.23,50,-38],[.35,44,-36],[.48,36,-34],[.6,30,-32]].forEach(([t,L,rot]) => {
+      const [x,y,a] = sw(big, t, 1); s += leaf(x, y, a + rot, L, L*.42);
+    });
+    // 안쪽 잎 (반대 방향)
+    [[.08,40],[.2,34],[.34,28]].forEach(([t,L]) => {
+      const [x,y,a] = sw(big, t, -1); s += leaf(x, y, a + 140, L, L*.38, -1);
+    });
+    // 가장자리 소용돌이 잎
+    [[.08,34],[.24,30],[.4,26],[.55,22]].forEach(([t,L]) => {
+      const [x,y,a] = sw(e1, t, 1);
+      s += leaf(x, y, a - 38, L, L*.4) + leaf(y, x, 90 - (a - 38), L, L*.4, -1);
+    });
+    // 모서리 잎 다발 (대각선 방향)
+    s += leaf(52, 52, 135, 52, 20) + leaf(52, 52, 160, 44, 16) + leaf(52, 52, 110, 44, 16);
+    // 가장자리를 따라 뻗는 긴 잎
+    s += leaf(200, 34, 0, 80, 22) + leaf(240, 24, 6, 54, 16, -1);
+    s += leaf(34, 200, 90, 80, 22) + leaf(24, 240, 84, 54, 16, -1);
+    // 꽃과 구슬
+    s += `<g stroke="none">` + flower(165, 165, 18, 8) + flower(332, 66, 10, 6) + flower(66, 332, 10, 6) + `</g>`;
+    [[120,22],[22,120],[290,18],[18,290],[368,52],[52,368]].forEach(([x,y]) => s += `<circle cx="${x}" cy="${y}" r="4"/>`);
+    return s + '</g>';
+  }
+  // ② 꽃·덩굴 (얇은 줄기 + 작은 잎 + 꽃)
+  function ornB(c){
+    let s = `<g fill="${c}" stroke="${c}" stroke-linecap="round" stroke-linejoin="round">`;
+    const tens = [
+      volute(150, 150, 120, 10, -PI/2, 1.9, -1, 7, 2),
+      volute(300, 64, 52, 6, PI, 1.8, 1, 5, 1.8),
+      volute(64, 300, 52, 6, 0, 1.8, -1, 5, 1.8),
+      volute(250, 190, 40, 6, PI, 1.6, -1, 4, 1.5),
+      volute(190, 250, 40, 6, -PI/2, 1.6, 1, 4, 1.5),
+    ];
+    tens.forEach(v => { s += `<path d="${v.d}" stroke="none"/>`; });
+    // 줄기 따라 작은 잎
+    tens.forEach((v, vi) => {
+      const n = vi === 0 ? 9 : 5;
+      for (let i = 0; i < n; i++){
+        const t = .04 + i*(.7/n), k = along(v, t), side = i % 2 ? 1 : -1;
+        const L = (vi === 0 ? 40 : 26) * (1 - t*.6);
+        s += `<g stroke="none">${lens(k.x, k.y, k.a*180/PI + side*55 + (side>0?0:180), L, L*.32)}</g>`;
+      }
+    });
+    // 큰 잎 / 꽃
+    s += `<g stroke="none">` + leaf(70, 70, 135, 64, 30) + leaf(70, 70, 165, 54, 24) + leaf(70, 70, 105, 54, 24) +
+         leaf(198, 38, 0, 70, 26) + leaf(38, 198, 90, 70, 26) + `</g>`;
+    s += `<g stroke="none">` + flower(150, 150, 20, 6, 15) + flower(300, 64, 13, 5) + flower(64, 300, 13, 5) + flower(250, 190, 10, 5, 20) + flower(190, 250, 10, 5, 20) + `</g>`;
+    s += `<g stroke-width="2" fill="none">` + flower(150, 150, 30, 12, 0).replace(/<circle[^>]*>/, '') + `</g>`;
+    [[110,30],[30,110],[260,30],[30,260],[350,40],[40,350]].forEach(([x,y]) => s += `<circle cx="${x}" cy="${y}" r="4" stroke="none"/>`);
+    return s + '</g>';
+  }
+  // ③ 필리그리 (클래식 장식선 + 코너 스크롤)
+  function ornC(c){
+    let s = `<g fill="${c}" stroke="${c}" stroke-linecap="round" stroke-linejoin="round"><g transform="scale(1.3)">`;
+    const v1 = volute(120, 120, 84, 8, -PI/2, 1.9, -1, 22, 3);
+    const v2 = volute(132, 132, 64, 6, PI, 1.6, 1, 14, 2.5);
+    s += `<path d="${v1.d}" stroke="none"/><path d="${v2.d}" stroke="none" transform="matrix(0 1 1 0 0 0)"/>`;
+    const e = volute(270, 40, 28, 4, PI, 1.6, 1, 10, 2);
+    s += `<path d="${e.d}" stroke="none"/><path d="${e.d}" stroke="none" transform="matrix(0 1 1 0 0 0)"/>`;
+    s += `<g stroke="none">` + leaf(46, 46, 135, 56, 26) + leaf(46, 46, 165, 46, 20) + leaf(46, 46, 105, 46, 20) +
+         leaf(160, 24, 0, 60, 18) + leaf(24, 160, 90, 60, 18) + leaf(260, 24, 0, 54, 14, -1) + leaf(24, 260, 90, 54, 14, -1) +
+         flower(120, 120, 16, 6) + flower(270, 40, 8, 5) + flower(40, 270, 8, 5) + `</g></g>`;
+    s += `<g fill="none" stroke-width="2"><path d="M150 22C190 8 230 40 270 22S330 12 372 30"/><path d="M22 150C8 190 40 230 22 270S12 330 30 372"/></g>`;
+    [[372,30],[30,372],[150,22],[22,150]].forEach(([x,y]) => s += `<circle cx="${x}" cy="${y}" r="5" stroke="none"/>`);
+    return s + '</g>';
+  }
+  function ornSVG(style, c){
+    const g = style === 'B' ? ornB(c) : style === 'C' ? ornC(c) : ornA(c);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet">${g}</svg>`;
+  }
+
+  /* ---------- 내 장식 이미지 ---------- */
+  let ornSrc = null, ornProcessed = null;
+  function hexRGB(h){ return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; }
+  function processOrn(){
+    if (!ornSrc){ ornProcessed = null; return Promise.resolve(); }
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        const sc = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width*sc); c.height = Math.round(img.height*sc);
+        const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, c.width, c.height);
+        const id = ctx.getImageData(0, 0, c.width, c.height), d = id.data, type = $('#ornType').value, [R,G,B] = hexRGB($('#ornColor').value);
+        for (let i = 0; i < d.length; i += 4){
+          const lum = (.299*d[i] + .587*d[i+1] + .114*d[i+2]) / 255; let a = d[i+3] / 255;
+          if (type === 'dark') a *= Math.min(1, Math.max(0, (1 - lum) * 1.25 - .05));
+          else if (type === 'light') a *= Math.min(1, Math.max(0, lum * 1.25 - .05));
+          d[i] = R; d[i+1] = G; d[i+2] = B; d[i+3] = Math.round(a * 255);
+        }
+        ctx.putImageData(id, 0, 0); ornProcessed = c.toDataURL('image/png'); res();
+      };
+      img.src = ornSrc;
+    });
+  }
+  $('#ornPick').onclick = () => $('#ornFile').click();
+  $('#ornFile').onchange = e => { const f = e.target.files[0]; if (!f) return;
+    readFile(f, async url => { ornSrc = url; await processOrn(); drawOrn(); }); e.target.value = ''; };
+  $('#ornType').onchange = async () => { await processOrn(); drawOrn(); };
+
+  /* ---------- 장식 배치 ---------- */
+  function drawOrn(){
+    const style = $('#ornStyle').value, mode = $('#ornPos').value, size = +$('#ornSize').value, m = +$('#ornMargin').value;
+    const color = $('#ornColor').value, show = $('#ornShow').checked, use = $('#ornUse').value;
+    $('#customBox').style.display = style === 'custom' ? 'block' : 'none';
+    $('#ornSizeV').textContent = size; $('#ornMarginV').textContent = m;
+    const layer = $('#ornLayer'); layer.innerHTML = '';
+
+    // 페이지 테두리선
+    const inset = +$('#lineInset').value; $('#lineInsetV').textContent = inset;
+    [1,2].forEach(i => {
+      const pl = $('#pl'+i);
+      pl.innerHTML = $('#lineShow').checked ?
+        `<div style="position:absolute;inset:${inset}px;border:4px solid ${color}"></div><div style="position:absolute;inset:${inset+14}px;border:1.5px solid ${color}"></div>` : '';
+    });
+
+    if (!show) { updateBorder(); return; }
+    const custom = style === 'custom';
+    const frameMode = custom && use === 'frame' && ornProcessed;
+    const markup = custom ? null : ornSVG(style, color);
+    const add = (left, top, sx, sy) => {
+      const d = document.createElement('div'); d.className = 'orn';
+      d.style.left = left + 'px'; d.style.top = top + 'px'; d.style.width = d.style.height = size + 'px';
+      d.style.transform = `scale(${sx},${sy})`;
+      if (custom){ if (ornProcessed) d.style.backgroundImage = `url(${ornProcessed})`; } else d.innerHTML = markup;
+      layer.appendChild(d);
+    };
+    if (frameMode){
+      [0, 1080].forEach(ox => { const d = document.createElement('div'); d.className = 'orn';
+        d.style.left = ox + 'px'; d.style.top = '0'; d.style.width = '1080px'; d.style.height = '1350px'; d.style.backgroundImage = `url(${ornProcessed})`; layer.appendChild(d); });
+    } else if (!(custom && !ornProcessed)){
+      if (mode === '2'){ add(m, m, 1, 1); add(W - m - size, H - m - size, -1, -1); }
+      else if (mode === '4'){ add(m, m, 1, 1); add(W - m - size, m, -1, 1); add(m, H - m - size, 1, -1); add(W - m - size, H - m - size, -1, -1); }
+      else { [0, 1080].forEach(ox => { add(ox + m, m, 1, 1); add(ox + 1080 - m - size, m, -1, 1); add(ox + m, H - m - size, 1, -1); add(ox + 1080 - m - size, H - m - size, -1, -1); }); }
+    }
+    updateBorder();
+  }
+  function updateBorder(){ layoutPhoto(1); layoutPhoto(2); }
+  ['ornStyle','ornPos','ornUse','ornShow','lineShow'].forEach(id => $('#'+id).addEventListener('change', drawOrn));
+  ['ornSize','ornMargin','lineInset'].forEach(id => $('#'+id).addEventListener('input', drawOrn));
+  $('#ornColor').addEventListener('input', async () => { if (ornSrc) await processOrn(); drawOrn(); });
+
+  /* ---------- 내보내기 ---------- */
+  function download(canvas, name){
+    return new Promise(res => canvas.toBlob(b => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); res();
+    }, 'image/png'));
+  }
+  $('#export').onclick = async () => {
+    const btn = $('#export'), status = $('#status');
+    btn.disabled = true; status.textContent = '이미지 생성 중…';
+    exporting = true;
+    const prev = spread.style.transform;
+    try {
+      if (document.activeElement) document.activeElement.blur();
+      window.getSelection().removeAllRanges();
+      layoutPhoto(1); layoutPhoto(2);
+      await document.fonts.ready;
+      spread.style.transform = 'none';
+      const scale = +$('#scale').value;
+      const full = await html2canvas(spread, {scale, width:W, height:H, backgroundColor:'#000', useCORS:true, logging:false, scrollX:0, scrollY:0});
+      const name = ($('#fname').value || 'page').trim();
+      const hw = Math.round(full.width / 2);
+      for (let i = 0; i < 2; i++){
+        const c = document.createElement('canvas'); c.width = hw; c.height = full.height;
+        c.getContext('2d').drawImage(full, i*hw, 0, hw, full.height, 0, 0, hw, full.height);
+        await download(c, `${name}_${i+1}.png`);
+        await new Promise(r => setTimeout(r, 350));
+      }
+      status.textContent = `저장 완료: ${name}_1.png, ${name}_2.png (${hw}×${full.height})`;
+    } catch (err){
+      console.error(err); status.textContent = '저장 중 오류가 발생했어요: ' + err.message;
+    } finally {
+      spread.style.transform = prev; exporting = false; btn.disabled = false; layoutPhoto(1); layoutPhoto(2); fit();
+    }
+  };
+
+  /* 초기화 */
+  autoText(); drawOrn(); setTarget('title');
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>
